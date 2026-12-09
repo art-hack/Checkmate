@@ -1,6 +1,5 @@
 import { useState, type FC } from 'react';
 import { 
-  Rocket, 
   LayoutDashboard, 
   Zap, 
   X,
@@ -9,6 +8,7 @@ import {
   Command as CommandIcon
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
+import Logo from './Logo';
 
 interface OnboardingModalProps {
   isOpen: boolean;
@@ -20,7 +20,7 @@ const steps = [
   {
     title: "Welcome to CheckMate",
     description: "Multi-project task management with strategic precision. Master your workflows with parallel checklists and nested subtasks.",
-    icon: <Rocket className="w-12 h-12 text-action-indigo" />,
+    icon: <Logo className="w-20 h-20 drop-shadow-xl" />,
     color: "bg-indigo-50 dark:bg-indigo-950/30"
   },
   {
@@ -93,7 +93,7 @@ const OnboardingModal: FC<OnboardingModalProps> = ({ isOpen, onClose, onInitiali
           </div>
 
           {/* Content Area */}
-          <div className="p-10 text-center">
+          <div className="p-6 sm:p-10 text-center">
             <AnimatePresence mode="wait">
               <motion.div
                 key={currentStep}
