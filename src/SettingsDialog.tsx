@@ -103,7 +103,6 @@ const SettingsDialog: FC<SettingsDialogProps> = ({
 
   // AI / MCP Sync State
   const [mcpReadOnly, setMcpReadOnly] = useState(false);
-  const [mcpRunnerMode, setMcpRunnerMode] = useState<'npx' | 'local'>('npx');
   const [showMcpToken, setShowMcpToken] = useState(false);
   const [mcpCopied, setMcpCopied] = useState(false);
 
@@ -313,28 +312,16 @@ const SettingsDialog: FC<SettingsDialogProps> = ({
         ? `${refreshToken.slice(0, 6)}••••••••••••••••${refreshToken.slice(-4)}`
         : refreshToken;
 
-    const serverConfig =
-      mcpRunnerMode === 'npx'
-        ? {
-            command: 'npx',
-            args: ['-y', 'checkmate-mcp'],
-            env: {
-              CHECKMATE_FIREBASE_API_KEY: import.meta.env.VITE_FIREBASE_API_KEY || '<firebase-api-key>',
-              CHECKMATE_FIREBASE_PROJECT_ID: import.meta.env.VITE_FIREBASE_PROJECT_ID || '<firebase-project-id>',
-              CHECKMATE_REFRESH_TOKEN: displayToken,
-              CHECKMATE_READ_ONLY: String(mcpReadOnly),
-            },
-          }
-        : {
-            command: 'node',
-            args: ['/path/to/Checkmate/mcp-server/dist/index.js'],
-            env: {
-              CHECKMATE_FIREBASE_API_KEY: import.meta.env.VITE_FIREBASE_API_KEY || '<firebase-api-key>',
-              CHECKMATE_FIREBASE_PROJECT_ID: import.meta.env.VITE_FIREBASE_PROJECT_ID || '<firebase-project-id>',
-              CHECKMATE_REFRESH_TOKEN: displayToken,
-              CHECKMATE_READ_ONLY: String(mcpReadOnly),
-            },
-          };
+    const serverConfig = {
+      command: 'npx',
+      args: ['-y', 'checkmate-mcp'],
+      env: {
+        CHECKMATE_FIREBASE_API_KEY: import.meta.env.VITE_FIREBASE_API_KEY || '<firebase-api-key>',
+        CHECKMATE_FIREBASE_PROJECT_ID: import.meta.env.VITE_FIREBASE_PROJECT_ID || '<firebase-project-id>',
+        CHECKMATE_REFRESH_TOKEN: displayToken,
+        CHECKMATE_READ_ONLY: String(mcpReadOnly),
+      },
+    };
 
     return JSON.stringify({ mcpServers: { checkmate: serverConfig } }, null, 2);
   };
@@ -471,31 +458,9 @@ const SettingsDialog: FC<SettingsDialogProps> = ({
               </div>
             ) : (
               <div className="p-4 bg-indigo-50/40 dark:bg-indigo-950/15 rounded-xl border border-indigo-200/60 dark:border-indigo-800/40 space-y-3">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex items-center space-x-2 text-indigo-700 dark:text-indigo-300">
-                    <Sparkles className="w-4 h-4" />
-                    <span className="text-sm font-bold">Connect AI Clients (MCP)</span>
-                  </div>
-                  <div className="flex items-center bg-white dark:bg-slate-900 rounded-lg p-0.5 border border-slate-200 dark:border-slate-700 text-[10px] font-bold">
-                    <button
-                      type="button"
-                      onClick={() => setMcpRunnerMode('npx')}
-                      className={`px-2 py-1 rounded-md transition-colors ${
-                        mcpRunnerMode === 'npx' ? 'bg-action-indigo text-white' : 'text-slate-500'
-                      }`}
-                    >
-                      npx
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setMcpRunnerMode('local')}
-                      className={`px-2 py-1 rounded-md transition-colors ${
-                        mcpRunnerMode === 'local' ? 'bg-action-indigo text-white' : 'text-slate-500'
-                      }`}
-                    >
-                      Local Build
-                    </button>
-                  </div>
+                <div className="flex items-center space-x-2 text-indigo-700 dark:text-indigo-300">
+                  <Sparkles className="w-4 h-4" />
+                  <span className="text-sm font-bold">Connect AI Clients (MCP)</span>
                 </div>
 
                 <p className="text-xs text-slate-500 dark:text-slate-400">
