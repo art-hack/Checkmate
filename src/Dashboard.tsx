@@ -25,7 +25,8 @@ import {
   Menu,
   X,
   Search,
-  HardDrive
+  HardDrive,
+  MoreHorizontal
 } from 'lucide-react';
 import {
   DndContext,
@@ -100,6 +101,8 @@ const SortableProjectRow: FC<SortableProjectRowProps> = ({
   onDuplicate,
   onDelete
 }) => {
+  const [showMobileActions, setShowMobileActions] = useState(false);
+
   const {
     attributes,
     listeners,
@@ -119,30 +122,16 @@ const SortableProjectRow: FC<SortableProjectRowProps> = ({
     <div
       ref={setNodeRef}
       style={style}
-      className={`group w-full flex items-center rounded-xl transition-all ${
-        isCollapsed ? 'justify-center px-0 py-2' : 'justify-between px-2.5 py-2'
+      className={`group relative w-full flex items-center rounded-xl transition-all ${
+        isCollapsed ? 'justify-center px-0 py-2' : 'px-3 py-2'
       } ${
         isActive
           ? 'bg-action-indigo text-white shadow-md shadow-indigo-500/20'
           : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800'
       }`}
     >
-      {!isCollapsed && draggable && !isEditing && (
-        <div
-          {...attributes}
-          {...listeners}
-          className={`mr-1 cursor-grab active:cursor-grabbing flex-shrink-0 touch-none opacity-40 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity ${
-            isActive ? 'text-indigo-200' : 'text-slate-400'
-          }`}
-          title="Drag to reorder project"
-          aria-label={`Reorder project ${project.name}`}
-        >
-          <GripVertical className="w-3.5 h-3.5" />
-        </div>
-      )}
-
       {isEditing && !isCollapsed ? (
-        <form onSubmit={onEditSubmit} className="flex-grow min-w-0 px-1">
+        <form onSubmit={onEditSubmit} className="flex-grow min-w-0 px-0.5">
           <input
             autoFocus
             type="text"
@@ -163,14 +152,35 @@ const SortableProjectRow: FC<SortableProjectRowProps> = ({
         /* Bug #20 fix: do NOT put `truncate` (overflow:hidden) on the outer button containing the bouncing Crown */
         <button
           onClick={onSelect}
-          title={isCollapsed ? project.name : ''}
+          title={project.name}
           className={`flex items-center flex-grow min-w-0 text-left focus:outline-none ${
             isCollapsed ? 'justify-center' : 'space-x-2.5'
           }`}
         >
+          {/* Fixed-width icon slot: swaps dot -> drag grip on desktop hover without stealing text width */}
           {isCompleted ? (
             <span className="flex-shrink-0 pt-1">
               <Crown className="w-4 h-4 text-amber-400 animate-bounce" />
+            </span>
+          ) : draggable && !isCollapsed ? (
+            <span className="relative w-4 h-4 flex items-center justify-center flex-shrink-0">
+              <span
+                className={`w-2 h-2 rounded-full sm:group-hover:hidden ${
+                  isActive ? 'bg-white' : project.completed ? 'bg-victory-green' : 'bg-slate-400'
+                }`}
+              />
+              <span
+                {...attributes}
+                {...listeners}
+                onClick={(e) => e.stopPropagation()}
+                className={`hidden sm:group-hover:flex items-center justify-center cursor-grab active:cursor-grabbing touch-none ${
+                  isActive ? 'text-indigo-100' : 'text-slate-400 hover:text-slate-600 dark:hover:text-slate-200'
+                }`}
+                title="Drag to reorder project"
+                aria-label={`Reorder project ${project.name}`}
+              >
+                <GripVertical className="w-3.5 h-3.5" />
+              </span>
             </span>
           ) : (
             <div
@@ -179,9 +189,10 @@ const SortableProjectRow: FC<SortableProjectRowProps> = ({
               } ${isActive ? 'bg-white' : project.completed ? 'bg-victory-green' : 'bg-slate-400'}`}
             />
           )}
+
           {!isCollapsed && (
             <span
-              className={`truncate text-sm font-medium ${
+              className={`truncate text-sm font-medium block flex-grow min-w-0 ${
                 isCompleted && !isActive ? 'text-amber-600 dark:text-amber-400 font-bold' : ''
               }`}
             >
@@ -191,11 +202,18 @@ const SortableProjectRow: FC<SortableProjectRowProps> = ({
         </button>
       )}
 
+      {/* Desktop: floating action pill expands cleanly on hover without stealing idle text width */}
       {!isCollapsed && !isEditing && (
-        <div className="flex items-center space-x-0.5 sm:opacity-0 sm:group-hover:opacity-100 focus-within:opacity-100 transition-opacity flex-shrink-0 ml-1">
+        <div
+          className={`hidden sm:flex items-center space-x-0.5 absolute right-1.5 top-1/2 -translate-y-1/2 rounded-lg px-1 py-0.5 shadow-sm ring-1 backdrop-blur-md opacity-0 pointer-events-none translate-x-1 group-hover:opacity-100 group-hover:pointer-events-auto group-hover:translate-x-0 focus-within:opacity-100 focus-within:pointer-events-auto focus-within:translate-x-0 transition-all duration-150 ${
+            isActive
+              ? 'bg-indigo-600/95 ring-white/20 text-indigo-100'
+              : 'bg-slate-100/95 dark:bg-slate-800/95 ring-slate-200/80 dark:ring-slate-700/80 text-slate-500 dark:text-slate-300'
+          }`}
+        >
           <button
             onClick={(e) => { e.stopPropagation(); onStartEdit(); }}
-            className={`p-1 rounded hover:bg-white/20 transition-colors ${isActive ? 'text-indigo-100' : 'text-slate-400 hover:text-action-indigo'}`}
+            className={`p-1 rounded transition-colors ${isActive ? 'hover:bg-white/20 text-white' : 'hover:bg-white dark:hover:bg-slate-700 hover:text-action-indigo'}`}
             title="Rename project"
             aria-label={`Rename project ${project.name}`}
           >
@@ -203,7 +221,7 @@ const SortableProjectRow: FC<SortableProjectRowProps> = ({
           </button>
           <button
             onClick={(e) => { e.stopPropagation(); onDuplicate(e); }}
-            className={`p-1 rounded hover:bg-white/20 transition-colors ${isActive ? 'text-indigo-100' : 'text-slate-400 hover:text-action-indigo'}`}
+            className={`p-1 rounded transition-colors ${isActive ? 'hover:bg-white/20 text-white' : 'hover:bg-white dark:hover:bg-slate-700 hover:text-action-indigo'}`}
             title="Duplicate project"
             aria-label={`Duplicate project ${project.name}`}
           >
@@ -211,12 +229,58 @@ const SortableProjectRow: FC<SortableProjectRowProps> = ({
           </button>
           <button
             onClick={(e) => { e.stopPropagation(); onDelete(e); }}
-            className={`p-1 rounded hover:bg-white/20 transition-colors hover:text-red-500 ${isActive ? 'text-indigo-100' : 'text-slate-400'}`}
+            className={`p-1 rounded transition-colors ${isActive ? 'hover:bg-red-500/80 text-white' : 'hover:bg-red-50 dark:hover:bg-red-950/50 hover:text-red-500'}`}
             title="Delete project"
             aria-label={`Delete project ${project.name}`}
           >
             <Trash2 className="w-3.5 h-3.5" />
           </button>
+        </div>
+      )}
+
+      {/* Mobile: single compact trigger that toggles inline actions to keep full text readable */}
+      {!isCollapsed && !isEditing && (
+        <div className="sm:hidden flex items-center flex-shrink-0 ml-1">
+          {showMobileActions ? (
+            <div className="flex items-center space-x-0.5">
+              <button
+                onClick={(e) => { e.stopPropagation(); setShowMobileActions(false); onStartEdit(); }}
+                className={`p-1 rounded ${isActive ? 'text-white' : 'text-slate-400'}`}
+                aria-label={`Rename project ${project.name}`}
+              >
+                <Edit2 className="w-3.5 h-3.5" />
+              </button>
+              <button
+                onClick={(e) => { e.stopPropagation(); setShowMobileActions(false); onDuplicate(e); }}
+                className={`p-1 rounded ${isActive ? 'text-white' : 'text-slate-400'}`}
+                aria-label={`Duplicate project ${project.name}`}
+              >
+                <Copy className="w-3.5 h-3.5" />
+              </button>
+              <button
+                onClick={(e) => { e.stopPropagation(); setShowMobileActions(false); onDelete(e); }}
+                className={`p-1 rounded ${isActive ? 'text-white' : 'text-red-500'}`}
+                aria-label={`Delete project ${project.name}`}
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+              </button>
+              <button
+                onClick={(e) => { e.stopPropagation(); setShowMobileActions(false); }}
+                className={`p-1 rounded ${isActive ? 'text-indigo-100' : 'text-slate-400'}`}
+                aria-label="Close project actions"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          ) : (
+            <button
+              onClick={(e) => { e.stopPropagation(); setShowMobileActions(true); }}
+              className={`p-1 rounded ${isActive ? 'text-indigo-100' : 'text-slate-400'}`}
+              aria-label={`Project actions for ${project.name}`}
+            >
+              <MoreHorizontal className="w-4 h-4" />
+            </button>
+          )}
         </div>
       )}
     </div>
@@ -297,6 +361,12 @@ const Dashboard: FC<DashboardProps> = ({
   const [projectToDelete, setProjectToDelete] = useState<{ id: string; name: string } | null>(null);
   const [projectToDuplicate, setProjectToDuplicate] = useState<{ id: string; name: string } | null>(null);
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
+  const [sidebarWidth, setSidebarWidth] = useState<number>(() => {
+    const saved = parseInt(localStorage.getItem('checkmate_sidebar_width') || '256', 10);
+    if (isNaN(saved)) return 256;
+    return Math.min(440, Math.max(200, saved));
+  });
+  const [isResizingSidebar, setIsResizingSidebar] = useState(false);
   const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false);
 
   const [sortBy, setSortBy] = useState<'manual' | 'newest' | 'priority' | 'due'>(() => {
@@ -323,6 +393,36 @@ const Dashboard: FC<DashboardProps> = ({
   useEffect(() => {
     localStorage.setItem('checkmate_board_sort', sortBy);
   }, [sortBy]);
+
+  // Desktop sidebar drag-to-resize handler
+  const handleStartSidebarResize = (e: React.MouseEvent) => {
+    e.preventDefault();
+    setIsResizingSidebar(true);
+    let latestWidth = sidebarWidth;
+
+    const prevCursor = document.body.style.cursor;
+    const prevUserSelect = document.body.style.userSelect;
+    document.body.style.cursor = 'col-resize';
+    document.body.style.userSelect = 'none';
+
+    const handleMouseMove = (moveEvent: MouseEvent) => {
+      const clamped = Math.min(440, Math.max(200, moveEvent.clientX));
+      latestWidth = clamped;
+      setSidebarWidth(clamped);
+    };
+
+    const handleMouseUp = () => {
+      setIsResizingSidebar(false);
+      document.body.style.cursor = prevCursor;
+      document.body.style.userSelect = prevUserSelect;
+      localStorage.setItem('checkmate_sidebar_width', String(latestWidth));
+      window.removeEventListener('mousemove', handleMouseMove);
+      window.removeEventListener('mouseup', handleMouseUp);
+    };
+
+    window.addEventListener('mousemove', handleMouseMove);
+    window.addEventListener('mouseup', handleMouseUp);
+  };
 
   // Minute ticker so timed snoozes automatically wake up
   useEffect(() => {
@@ -817,10 +917,11 @@ const Dashboard: FC<DashboardProps> = ({
         </div>
       )}
 
-      {/* Desktop Sidebar */}
+      {/* Desktop Sidebar (Resizable width, collapsible) */}
       <aside
-        className={`hidden md:flex flex-col flex-shrink-0 transition-all duration-300 relative ${
-          isSidebarCollapsed ? 'w-20' : 'w-64'
+        style={{ width: isSidebarCollapsed ? 80 : sidebarWidth }}
+        className={`hidden md:flex flex-col flex-shrink-0 relative ${
+          isResizingSidebar ? '' : 'transition-[width] duration-200'
         }`}
       >
         <button
@@ -830,6 +931,24 @@ const Dashboard: FC<DashboardProps> = ({
         >
           {isSidebarCollapsed ? <ChevronRight className="w-4 h-4" /> : <ChevronLeft className="w-4 h-4" />}
         </button>
+
+        {!isSidebarCollapsed && (
+          <div
+            role="separator"
+            aria-orientation="vertical"
+            aria-label="Resize sidebar"
+            title="Drag to resize sidebar (double-click to reset)"
+            onMouseDown={handleStartSidebarResize}
+            onDoubleClick={() => {
+              setSidebarWidth(256);
+              localStorage.setItem('checkmate_sidebar_width', '256');
+            }}
+            className={`absolute top-0 right-0 w-1.5 h-full cursor-col-resize z-10 transition-colors ${
+              isResizingSidebar ? 'bg-action-indigo/70' : 'hover:bg-action-indigo/40'
+            }`}
+          />
+        )}
+
         {sidebarContent(false)}
       </aside>
 
