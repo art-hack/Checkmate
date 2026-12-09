@@ -1,4 +1,4 @@
-import { useState, type FC, useEffect } from 'react';
+import { useState, type FC } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Copy, X, CheckSquare } from 'lucide-react';
 
@@ -9,20 +9,13 @@ interface DuplicateProjectDialogProps {
   onCancel: () => void;
 }
 
-const DuplicateProjectDialog: FC<DuplicateProjectDialogProps> = ({
-  isOpen,
+const DuplicateProjectDialogContent: FC<Omit<DuplicateProjectDialogProps, 'isOpen'>> = ({
   projectName,
   onConfirm,
   onCancel,
 }) => {
   const [newName, setNewName] = useState(`${projectName} (Copy)`);
   const [copyTasks, setCopyTasks] = useState(true);
-
-  useEffect(() => {
-    if (isOpen) {
-      setNewName(`${projectName} (Copy)`);
-    }
-  }, [isOpen, projectName]);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -33,9 +26,7 @@ const DuplicateProjectDialog: FC<DuplicateProjectDialogProps> = ({
   };
 
   return (
-    <AnimatePresence>
-      {isOpen && (
-        <div className="fixed inset-0 z-[200] flex items-center justify-center p-4">
+    <div className="fixed inset-0 z-[200] flex items-center justify-center p-4">
           {/* Backdrop */}
           <motion.div
             initial={{ opacity: 0 }}
@@ -118,6 +109,24 @@ const DuplicateProjectDialog: FC<DuplicateProjectDialogProps> = ({
             </form>
           </motion.div>
         </div>
+  );
+};
+
+const DuplicateProjectDialog: FC<DuplicateProjectDialogProps> = ({
+  isOpen,
+  projectName,
+  onConfirm,
+  onCancel,
+}) => {
+  return (
+    <AnimatePresence>
+      {isOpen && (
+        <DuplicateProjectDialogContent
+          key={projectName}
+          projectName={projectName}
+          onConfirm={onConfirm}
+          onCancel={onCancel}
+        />
       )}
     </AnimatePresence>
   );

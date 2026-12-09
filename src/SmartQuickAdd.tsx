@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useRef, useMemo } from 'react';
 import { Send, Hash, ListTodo, ArrowLeft } from 'lucide-react';
 import type { Project, Checklist } from './types';
 
@@ -11,44 +11,33 @@ interface SmartQuickAddProps {
 
 const SmartQuickAdd: React.FC<SmartQuickAddProps> = ({ projects, checklists, onAddTask, activeProjectId }) => {
   const [input, setInput] = useState('');
-  const [showSuggestions, setShowSuggestions] = useState(false);
-  const [suggestions, setSuggestions] = useState<Project[]>([]);
+  const [suggestionsDismissed, setSuggestionsDismissed] = useState(false);
   const [suggestionIndex, setSuggestionIndex] = useState(0);
   
   const [routingTask, setRoutingTask] = useState<{ text: string; project: Project } | null>(null);
-  const [showSectionSelector, setShowSectionSelector] = useState(false);
   
   const inputRef = useRef<HTMLInputElement>(null);
 
-  useEffect(() => {
-    if (routingTask) {
-      setShowSectionSelector(true);
-      setShowSuggestions(false);
-    } else {
-      setShowSectionSelector(false);
-    }
-  }, [routingTask]);
+  const showSectionSelector = Boolean(routingTask);
 
-  useEffect(() => {
+  const { suggestions, showSuggestions } = useMemo(() => {
+    if (routingTask || suggestionsDismissed) {
+      return { suggestions: [] as Project[], showSuggestions: false };
+    }
     const atIndex = input.lastIndexOf('@');
-    if (atIndex !== -1 && !routingTask) {
-      const query = input.substring(atIndex + 1).toLowerCase();
-      
-      // If the query exactly matches a project name, hide suggestions (it's already typed)
-      const exactMatch = projects.find(p => p.name.toLowerCase() === query);
-      if (exactMatch && query.length > 0) {
-        setShowSuggestions(false);
-        return;
-      }
-
-      const filtered = projects.filter(p => p.name.toLowerCase().includes(query));
-      setSuggestions(filtered);
-      setShowSuggestions(filtered.length > 0);
-      setSuggestionIndex(0);
-    } else {
-      setShowSuggestions(false);
+    if (atIndex === -1) {
+      return { suggestions: [] as Project[], showSuggestions: false };
     }
-  }, [input, projects, routingTask]);
+    const query = input.substring(atIndex + 1).toLowerCase();
+    const exactMatch = projects.find(p => p.name.toLowerCase() === query);
+    if (exactMatch && query.length > 0) {
+      return { suggestions: [] as Project[], showSuggestions: false };
+    }
+    const filtered = projects.filter(p => p.name.toLowerCase().includes(query));
+    return { suggestions: filtered, showSuggestions: filtered.length > 0 };
+  }, [input, projects, routingTask, suggestionsDismissed]);
+
+  const safeSuggestionIndex = suggestions.length > 0 ? suggestionIndex % suggestions.length : 0;
 
   const parseSmartTask = (value: string) => {
     // Matches "Text @Project Name" - captures everything before @ and everything after
@@ -113,11 +102,11 @@ const SmartQuickAdd: React.FC<SmartQuickAddProps> = ({ projects, checklists, onA
         setSuggestionIndex((prev) => (prev - 1 + suggestions.length) % suggestions.length);
       } else if (e.key === 'Enter' || e.key === 'Tab') {
         e.preventDefault();
-        if (suggestions[suggestionIndex]) {
-          selectSuggestion(suggestions[suggestionIndex]);
+        if (suggestions[safeSuggestionIndex]) {
+          selectSuggestion(suggestions[safeSuggestionIndex]);
         }
       } else if (e.key === 'Escape') {
-        setShowSuggestions(false);
+        setSuggestionsDismissed(true);
       }
     }
   };
@@ -134,7 +123,7 @@ const SmartQuickAdd: React.FC<SmartQuickAddProps> = ({ projects, checklists, onA
     } else {
       setRoutingTask({ text, project });
     }
-    setShowSuggestions(false);
+    setSuggestionsDismissed(true);
   };
 
   const targetProjectChecklists = routingTask 
@@ -151,7 +140,11 @@ const SmartQuickAdd: React.FC<SmartQuickAddProps> = ({ projects, checklists, onA
           ref={inputRef}
           type="text"
           value={input}
-          onChange={(e) => setInput(e.target.value)}
+          onChange={(e) => {
+            setInput(e.target.value);
+            setSuggestionsDismissed(false);
+            setSuggestionIndex(0);
+          }}
           onKeyDown={handleKeyDown}
           disabled={!!routingTask}
           placeholder="Add a task... use @Project to route"
@@ -178,9 +171,9 @@ const SmartQuickAdd: React.FC<SmartQuickAddProps> = ({ projects, checklists, onA
               <button
                 key={project.id}
                 onClick={() => selectSuggestion(project)}
-                className={`w-full flex items-center space-x-3 px-4 py-3 text-left transition-colors border-b last:border-0 border-slate-50 dark:border-slate-700/50 ${index === suggestionIndex ? 'bg-action-indigo text-white' : 'hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200'}`}
+                className={`w-full flex items-center space-x-3 px-4 py-3 text-left transition-colors border-b last:border-0 border-slate-50 dark:border-slate-700/50 ${index === safeSuggestionIndex ? 'bg-action-indigo text-white' : 'hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200'}`}
               >
-                <Hash className={`w-4 h-4 ${index === suggestionIndex ? 'text-white' : 'text-slate-400 dark:text-slate-500'}`} />
+                <Hash className={`w-4 h-4 ${index === safeSuggestionIndex ? 'text-white' : 'text-slate-400 dark:text-slate-500'}`} />
                 <span className="font-medium">{project.name}</span>
               </button>
             ))}

@@ -1,4 +1,4 @@
-import { useState, useEffect, type FC } from 'react';
+import { useState, type FC } from 'react';
 import { Command } from 'cmdk';
 import { 
   Search, 
@@ -31,17 +31,17 @@ const CommandPalette: FC<CommandPaletteProps> = ({
   const [pages, setPages] = useState<string[]>([]);
   const page = pages[pages.length - 1];
 
-  // Handle closing by cleaning up
-  useEffect(() => {
-    if (!isOpen) {
+  const handleOpenChange = (open: boolean) => {
+    if (!open) {
       setSearch('');
       setPages([]);
     }
-  }, [isOpen]);
+    onOpenChange(open);
+  };
 
   const handleSelectProject = (projectId: string | null) => {
     onSelectProject(projectId);
-    onOpenChange(false);
+    handleOpenChange(false);
   };
 
   const activeTasks = tasks.filter(t => !t.completed);
@@ -50,7 +50,7 @@ const CommandPalette: FC<CommandPaletteProps> = ({
   return (
     <Command.Dialog 
       open={isOpen} 
-      onOpenChange={onOpenChange} 
+      onOpenChange={handleOpenChange} 
       label="Command Palette"
       className="fixed inset-0 z-[500] flex items-start justify-center pt-[15vh] p-4 bg-slate-950/40 backdrop-blur-sm"
       onKeyDown={(e) => {
@@ -60,7 +60,7 @@ const CommandPalette: FC<CommandPaletteProps> = ({
             e.preventDefault();
             setPages((pages) => pages.slice(0, -1));
           } else {
-            onOpenChange(false);
+            handleOpenChange(false);
           }
         }
         if (e.key === 'Backspace' && !search && pages.length > 0) {
@@ -138,7 +138,7 @@ const CommandPalette: FC<CommandPaletteProps> = ({
               <Command.Group heading="Tasks" className="px-2 py-3 text-[10px] font-bold text-slate-400 uppercase tracking-widest">
                 <Command.Item 
                   onSelect={() => {
-                    onOpenChange(false);
+                    handleOpenChange(false);
                     // Switch to board if not already there
                     onSelectProject(null);
                     setTimeout(() => {
