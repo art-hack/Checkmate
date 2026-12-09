@@ -2,27 +2,78 @@ rules_version = '2';
 
 service cloud.firestore {
   match /databases/{database}/documents {
-    
-    // Helper to check if user is logged in
+
     function isSignedIn() {
       return request.auth != null;
     }
 
-    // Helper to check ownership
     function isOwner(userId) {
-      return request.auth.uid == userId;
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function hasValidOwnerOnCreate() {
+      return isSignedIn()
+        && request.resource.data.ownerId is string
+        && request.resource.data.ownerId == request.auth.uid;
+    }
+
+    function ownerUnchangedOnUpdate() {
+      return isOwner(resource.data.ownerId)
+        && request.resource.data.ownerId == resource.data.ownerId;
     }
 
     match /projects/{projectId} {
-      allow read, write: if isSignedIn() && isOwner(resource == null ? request.resource.data.ownerId : resource.data.ownerId);
+      allow read: if isOwner(resource.data.ownerId);
+      allow create: if hasValidOwnerOnCreate()
+        && request.resource.data.name is string
+        && request.resource.data.name.size() > 0
+        && request.resource.data.name.size() <= 200
+        && (!('notes' in request.resource.data) || (request.resource.data.notes is string && request.resource.data.notes.size() <= 50000));
+      allow update: if ownerUnchangedOnUpdate()
+        && request.resource.data.name is string
+        && request.resource.data.name.size() > 0
+        && request.resource.data.name.size() <= 200
+        && (!('notes' in request.resource.data) || (request.resource.data.notes is string && request.resource.data.notes.size() <= 50000));
+      allow delete: if isOwner(resource.data.ownerId);
     }
 
     match /checklists/{checklistId} {
-      allow read, write: if isSignedIn() && isOwner(resource == null ? request.resource.data.ownerId : resource.data.ownerId);
+      allow read: if isOwner(resource.data.ownerId);
+      allow create: if hasValidOwnerOnCreate()
+        && request.resource.data.name is string
+        && request.resource.data.name.size() > 0
+        && request.resource.data.name.size() <= 200
+        && request.resource.data.projectId is string;
+      allow update: if ownerUnchangedOnUpdate()
+        && request.resource.data.name is string
+        && request.resource.data.name.size() > 0
+        && request.resource.data.name.size() <= 200
+        && request.resource.data.projectId is string;
+      allow delete: if isOwner(resource.data.ownerId);
     }
 
     match /tasks/{taskId} {
-      allow read, write: if isSignedIn() && isOwner(resource == null ? request.resource.data.ownerId : resource.data.ownerId);
+      allow read: if isOwner(resource.data.ownerId);
+      allow create: if hasValidOwnerOnCreate()
+        && request.resource.data.text is string
+        && request.resource.data.text.size() <= 2000
+        && request.resource.data.projectId is string
+        && request.resource.data.checklistId is string;
+      allow update: if ownerUnchangedOnUpdate()
+        && request.resource.data.text is string
+        && request.resource.data.text.size() <= 2000
+        && request.resource.data.projectId is string
+        && request.resource.data.checklistId is string;
+      allow delete: if isOwner(resource.data.ownerId);
+    }
+
+    match /userSettings/{userId} {
+      allow read, write: if isOwner(userId);
+    }
+
+    // Explicitly deny access to any other collections
+    match /{document=**} {
+      allow read, write: if false;
     }
   }
 }
