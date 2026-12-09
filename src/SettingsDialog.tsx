@@ -15,8 +15,13 @@ import {
   HardDrive,
   Cloud,
   ArrowRightLeft,
-  Check
+  Check,
+  Sparkles,
+  Copy,
+  Eye,
+  EyeOff
 } from 'lucide-react';
+import { auth } from './firebase';
 import type { User, Project, Task, Checklist, UserPreferences } from './types';
 import type { ImportTargetOptions } from './useCheckmateData';
 import UserAvatar from './UserAvatar';
@@ -96,6 +101,12 @@ const SettingsDialog: FC<SettingsDialogProps> = ({
   const [showCloudToLocalModal, setShowCloudToLocalModal] = useState(false);
   const [confirmTypedText, setConfirmTypedText] = useState('');
 
+  // AI / MCP Sync State
+  const [mcpReadOnly, setMcpReadOnly] = useState(false);
+  const [mcpRunnerMode, setMcpRunnerMode] = useState<'npx' | 'local'>('npx');
+  const [showMcpToken, setShowMcpToken] = useState(false);
+  const [mcpCopied, setMcpCopied] = useState(false);
+
   // Keep selected project/checklist in sync
   useEffect(() => {
     if (projects.length > 0 && !projects.some(p => p.id === importProjectId)) {
@@ -115,6 +126,8 @@ const SettingsDialog: FC<SettingsDialogProps> = ({
       setStatusBanner(null);
       setShowCloudToLocalModal(false);
       setConfirmTypedText('');
+      setShowMcpToken(false);
+      setMcpCopied(false);
     }
   }, [isOpen]);
 
@@ -292,6 +305,51 @@ const SettingsDialog: FC<SettingsDialogProps> = ({
     }
   };
 
+  const buildMcpConfigJson = (maskToken: boolean) => {
+    const refreshToken = auth.currentUser?.refreshToken || '';
+    const displayToken = !refreshToken
+      ? '<sign-in-with-google-to-populate>'
+      : maskToken
+        ? `${refreshToken.slice(0, 6)}••••••••••••••••${refreshToken.slice(-4)}`
+        : refreshToken;
+
+    const serverConfig =
+      mcpRunnerMode === 'npx'
+        ? {
+            command: 'npx',
+            args: ['-y', 'checkmate-mcp'],
+            env: {
+              CHECKMATE_FIREBASE_API_KEY: import.meta.env.VITE_FIREBASE_API_KEY || '<firebase-api-key>',
+              CHECKMATE_FIREBASE_PROJECT_ID: import.meta.env.VITE_FIREBASE_PROJECT_ID || '<firebase-project-id>',
+              CHECKMATE_REFRESH_TOKEN: displayToken,
+              CHECKMATE_READ_ONLY: String(mcpReadOnly),
+            },
+          }
+        : {
+            command: 'node',
+            args: ['/path/to/Checkmate/mcp-server/dist/index.js'],
+            env: {
+              CHECKMATE_FIREBASE_API_KEY: import.meta.env.VITE_FIREBASE_API_KEY || '<firebase-api-key>',
+              CHECKMATE_FIREBASE_PROJECT_ID: import.meta.env.VITE_FIREBASE_PROJECT_ID || '<firebase-project-id>',
+              CHECKMATE_REFRESH_TOKEN: displayToken,
+              CHECKMATE_READ_ONLY: String(mcpReadOnly),
+            },
+          };
+
+    return JSON.stringify({ mcpServers: { checkmate: serverConfig } }, null, 2);
+  };
+
+  const handleCopyMcpConfig = async () => {
+    try {
+      await navigator.clipboard.writeText(buildMcpConfigJson(false));
+      setMcpCopied(true);
+      flashBanner('success', 'MCP configuration copied to clipboard!');
+      window.setTimeout(() => setMcpCopied(false), 2500);
+    } catch {
+      flashBanner('error', 'Could not copy automatically — reveal and copy the snippet manually.');
+    }
+  };
+
   return (
     <div className="fixed inset-0 z-[600] flex items-center justify-center p-3 sm:p-4 bg-slate-950/50 backdrop-blur-sm">
       <div
@@ -394,6 +452,104 @@ const SettingsDialog: FC<SettingsDialogProps> = ({
                   <ArrowRightLeft className="w-3.5 h-3.5" />
                   <span>Move to Local-Only &amp; Wipe Server Data</span>
                 </button>
+              </div>
+            )}
+          </section>
+
+          {/* AI & MCP Integration */}
+          <section className="space-y-3">
+            <h3 className="text-xs font-bold text-slate-400 uppercase tracking-widest">AI &amp; MCP Sync</h3>
+            {user.isLocal ? (
+              <div className="p-4 bg-slate-50 dark:bg-slate-800/50 rounded-xl border border-slate-200/70 dark:border-slate-700/70 flex items-start space-x-3">
+                <Sparkles className="w-4 h-4 text-slate-400 flex-shrink-0 mt-0.5" />
+                <div className="text-xs text-slate-500 dark:text-slate-400 space-y-1">
+                  <p className="font-bold text-slate-700 dark:text-slate-200">Cloud Sync Required for AI / MCP</p>
+                  <p>
+                    Local-Only mode keeps all data locked inside this browser for privacy. Sign in &amp; migrate to Cloud above to connect CheckMate to AI tools like Antigravity, Claude Desktop, Cursor, or Gemini CLI.
+                  </p>
+                </div>
+              </div>
+            ) : (
+              <div className="p-4 bg-indigo-50/40 dark:bg-indigo-950/15 rounded-xl border border-indigo-200/60 dark:border-indigo-800/40 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center space-x-2 text-indigo-700 dark:text-indigo-300">
+                    <Sparkles className="w-4 h-4" />
+                    <span className="text-sm font-bold">Connect AI Clients (MCP)</span>
+                  </div>
+                  <div className="flex items-center bg-white dark:bg-slate-900 rounded-lg p-0.5 border border-slate-200 dark:border-slate-700 text-[10px] font-bold">
+                    <button
+                      type="button"
+                      onClick={() => setMcpRunnerMode('npx')}
+                      className={`px-2 py-1 rounded-md transition-colors ${
+                        mcpRunnerMode === 'npx' ? 'bg-action-indigo text-white' : 'text-slate-500'
+                      }`}
+                    >
+                      npx
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setMcpRunnerMode('local')}
+                      className={`px-2 py-1 rounded-md transition-colors ${
+                        mcpRunnerMode === 'local' ? 'bg-action-indigo text-white' : 'text-slate-500'
+                      }`}
+                    >
+                      Local Build
+                    </button>
+                  </div>
+                </div>
+
+                <p className="text-xs text-slate-500 dark:text-slate-400">
+                  Paste this into your AI client&apos;s MCP settings (Antigravity, Claude Desktop, Cursor, Gemini CLI). Uses your Firebase session so Firestore rules isolate your data.
+                </p>
+
+                <div className="flex items-center justify-between px-3 py-2 bg-white dark:bg-slate-900 rounded-lg border border-slate-200/70 dark:border-slate-700">
+                  <div>
+                    <p className="text-xs font-bold text-slate-700 dark:text-slate-200">Read-only AI access</p>
+                    <p className="text-[11px] text-slate-400">Blocks AI from creating, editing, or deleting tasks</p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setMcpReadOnly(prev => !prev)}
+                    className={`w-10 h-5 rounded-full transition-colors relative flex-shrink-0 ${
+                      mcpReadOnly ? 'bg-victory-green' : 'bg-slate-300 dark:bg-slate-600'
+                    }`}
+                    aria-label="Toggle MCP read-only mode"
+                  >
+                    <div
+                      className={`absolute top-1 w-3 h-3 bg-white rounded-full transition-all ${
+                        mcpReadOnly ? 'right-1' : 'left-1'
+                      }`}
+                    />
+                  </button>
+                </div>
+
+                <pre className="p-3 rounded-lg bg-slate-900 dark:bg-slate-950 text-slate-100 text-[11px] font-mono overflow-x-auto custom-scrollbar leading-relaxed border border-slate-800">
+                  {buildMcpConfigJson(!showMcpToken)}
+                </pre>
+
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setShowMcpToken(prev => !prev)}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600 dark:text-slate-300 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 hover:border-action-indigo transition-colors"
+                  >
+                    {showMcpToken ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+                    <span>{showMcpToken ? 'Hide Token' : 'Reveal Token'}</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={handleCopyMcpConfig}
+                    className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-lg text-xs font-bold bg-action-indigo hover:bg-indigo-700 text-white transition-colors shadow-sm"
+                  >
+                    {mcpCopied ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+                    <span>{mcpCopied ? 'Copied!' : 'Copy MCP Config'}</span>
+                  </button>
+                </div>
+
+                <p className="text-[10px] text-amber-600 dark:text-amber-400">
+                  Keep this config private — your refresh token grants access to your CheckMate account.
+                </p>
               </div>
             )}
           </section>
